@@ -150,6 +150,8 @@ def main():
         payload_kind=binding.PayloadKind.Empty,
         body="",
         content_type="",
+        is_raw_bytes=False,
+        raw_body=bytes(),
     )
     # No document body (GET): sign the empty-body binding directly.
     print(

@@ -1,0 +1,84 @@
+### rest-json binary raw payload (NUL/0xFF/non-UTF-8) ###
+payload-sha256=4ba28bd9c89ccc3adfef29100d4bcac64acf4280ad5a01d54a1ffaef7ac61dd8
+content-length=12
+signature=81d71b58bd499c4f44bf5f520cb110a22b8702bf7e961971d641d21c410deac0
+PUT /raw/blob1 HTTP/1.1
+content-type: application/octet-stream
+host: example.execute-api.us-east-1.amazonaws.com
+x-amz-content-sha256: 4ba28bd9c89ccc3adfef29100d4bcac64acf4280ad5a01d54a1ffaef7ac61dd8
+x-amz-date: 20150830T123600Z
+content-length: 12
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=81d71b58bd499c4f44bf5f520cb110a22b8702bf7e961971d641d21c410deac0
+Connection: close
+
+
+body-hex=00fffe807fc0410042ff1001
+input-hex=00fffe807fc0410042ff1001
+body-verbatim=yes
+### rest-json empty raw payload ###
+payload-sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+content-length=0
+signature=8d9beb852933d9a502c5991cd70828a7ae7f42a44b2b95221373e246c910fd23
+PUT /raw/empty HTTP/1.1
+content-type: application/octet-stream
+host: example.execute-api.us-east-1.amazonaws.com
+x-amz-content-sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+x-amz-date: 20150830T123600Z
+content-length: 0
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=8d9beb852933d9a502c5991cd70828a7ae7f42a44b2b95221373e246c910fd23
+Connection: close
+
+
+body-hex=
+input-hex=
+body-verbatim=yes
+### rest-json binary raw payload + query ###
+payload-sha256=e2867e538491f86ac5906b12ac667abf7761171d1ae94d867c231df82b0c7c90
+content-length=5
+signature=df4c741b6f22382d47fa2719132b3b002358f73309817c90f7fa10267caf5db1
+POST /raw/blob3?mode=fast&q=a%20b HTTP/1.1
+content-type: application/octet-stream
+host: example.execute-api.us-east-1.amazonaws.com
+x-amz-content-sha256: e2867e538491f86ac5906b12ac667abf7761171d1ae94d867c231df82b0c7c90
+x-amz-date: 20150830T123600Z
+content-length: 5
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=df4c741b6f22382d47fa2719132b3b002358f73309817c90f7fa10267caf5db1
+Connection: close
+
+
+body-hex=deadbeef00
+input-hex=deadbeef00
+body-verbatim=yes
+### rest-json binary raw payload + multi_query ###
+payload-sha256=6d988d2140fb43417bcebbc91d5839b5dbef444107574b597bfa5303ea234f3b
+content-length=5
+signature=54eb87f0f501d25bd4f24150b04299a3f72253c7e564eae2d0230b1879c41fef
+POST /items/blob4?id=a&id=b&mode=fast&tag=x%20y&tag=z HTTP/1.1
+content-type: application/octet-stream
+host: example.execute-api.us-east-1.amazonaws.com
+x-amz-content-sha256: 6d988d2140fb43417bcebbc91d5839b5dbef444107574b597bfa5303ea234f3b
+x-amz-date: 20150830T123600Z
+content-length: 5
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=54eb87f0f501d25bd4f24150b04299a3f72253c7e564eae2d0230b1879c41fef
+Connection: close
+
+
+body-hex=0102ff0080
+input-hex=0102ff0080
+body-verbatim=yes
+### rest-xml S3 PutObject binary body ###
+payload-sha256=d44c4eee8f72efac76c1f294e7260408825c8dad42adaaf6e9bee7e7ef4c7de3
+content-length=10
+PUT /examplebucket/photos/w%20b.png HTTP/1.1
+content-type: application/octet-stream
+host: examplebucket.s3.amazonaws.com
+x-amz-content-sha256: d44c4eee8f72efac76c1f294e7260408825c8dad42adaaf6e9bee7e7ef4c7de3
+x-amz-date: 20150830T123600Z
+content-length: 10
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=598bb4ff92deb03fd5b54fda19d48190b3ba46af2ed6f26daaa7f05c6120d1da
+Connection: close
+
+
+body-hex=89504e470d0a1a0a00ff
+input-hex=89504e470d0a1a0a00ff
+body-verbatim=yes

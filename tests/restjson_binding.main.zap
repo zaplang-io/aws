@@ -73,6 +73,8 @@ def main():
         payload_kind=binding.PayloadKind.Empty,
         body="",
         content_type="",
+        is_raw_bytes=False,
+        raw_body=bytes(),
     )
     auto plan_doc = restjson.rest_json_document(plan, doc.to_json())
     print(
@@ -104,6 +106,8 @@ def main():
         payload_kind=binding.PayloadKind.Empty,
         body="",
         content_type="",
+        is_raw_bytes=False,
+        raw_body=bytes(),
     )
     auto rb_raw = restjson.rest_json_raw_payload(
         rb,
@@ -140,6 +144,8 @@ def main():
         payload_kind=binding.PayloadKind.Empty,
         body="",
         content_type="",
+        is_raw_bytes=False,
+        raw_body=bytes(),
     )
     auto mb_doc = restjson.rest_json_document(mb, "{}")
     print(

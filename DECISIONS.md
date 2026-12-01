@@ -1504,3 +1504,65 @@ reproduces the whole-archive tree hash.
 
 **Follow-up (aws-codegen).** None model-derivable: the tree hash is an upload
 requirement, not an operation shape. It stays a hand-written ergonomics helper.
+
+## D-0020 — binary (bytes) raw HTTP bodies: a parallel bytes body channel (2026-12-01)
+
+**Status.** Accepted. zaplang-io/aws#30 (blocks aws-codegen#27). Changes
+`aws-core/src/binding.zap` (+ the `aws-core/src/restjson.zap` /
+`aws-core/src/restxml.zap` codec wrappers). Test `tests/raw_bytes_body.main.zap`;
+independent oracle `tools/verify_vectors.py` (`raw_bytes_body`).
+
+**The gap.** `aws_core`'s entire HTTP body channel is `str`-typed, and `str` is
+immutable UTF-8 (zaplang-io/zap D-0025) with NO lossless `bytes`→`str`: 1-arg
+`str(bytes)` is the CPython `b'...'` repr (post zap#2178), 2-arg
+`str(bytes, enc)` is a strict decode that raises on non-UTF-8. So an
+`application/octet-stream` `httpPayload` blob (the SDK's binary uploads) cannot
+round-trip through the str body — a pre-existing whole-runtime gap, surfaced by
+aws-codegen#27 (37 octet-stream sites across 22 generated clients shipping the
+`b'...'` repr). The hand-written `s3.s3_put_object(.., str body, ..)` has the
+same limitation.
+
+**Options.** A — migrate the whole body channel `str`→`bytes` everywhere:
+largest blast radius, forces every str-body producer (document bodies, awsJson,
+query, s3/dynamodb) and the pinned SigV4 golden vectors to move. C — status quo
+(binary unsupported): not a fix. **B (chosen)** — a PARALLEL raw-`bytes` body
+channel used ONLY for `PayloadKind.Raw` octet-stream bodies, leaving the str
+document-body path and the pinned vectors byte-for-byte untouched, at the cost of
+a dual body representation.
+
+**What it is.** `HttpBinding` gains `bool is_raw_bytes` + `bytes raw_body` — a
+plain-data flag + bytes field (not `Optional[bytes]`), mirroring
+`aws.sqs.MessageAttribute` so the shape is one the codegen backend already
+lowers. `with_payload_bytes` sets the pair (and leaves the str `body` ""); the
+existing `with_payload` clears it, so every str producer is unchanged.
+`binding_request` hashes `raw_body` for `x-amz-content-sha256` when the flag is
+set and keeps the core `Request.body` "" (a str Request body cannot hold
+binary). `binding_sign_bytes` / `binding_sign_bytes_mq` reuse EVERY core SigV4
+primitive and the binding path contract (`canonical_uri_encoded`, wire target =
+`req.path`), signing `raw_body` and returning the full wire request as `bytes`
+(ASCII head encoded, then the raw body appended verbatim) — the identical shape
+to `aws.cbor.cbor_sign`, which already carries a binary CBOR body. The rest-json
+/ rest-xml codecs expose `*_raw_payload_bytes` + `*_sign_bytes` wrappers.
+
+**No golden drift.** The str path (`is_raw_bytes` False) hashes / length-measures
+/ serializes / signs `body` exactly as before, so the pinned SigV4 vectors and
+every str-body fixture keep their bytes; the direct `HttpBinding(...)` builders in
+`tests/restjson_binding`, `tests/multi_query_binding`, `tests/restxml_codec` gain
+only the two defaulted fields. The new fixture asserts the payload hash is
+SHA-256 of the RAW bytes, the content-length is the raw byte count, the signature
+is the known-answer value, and the wire body is the raw bytes verbatim (never a
+`b'...'` repr or a UTF-8-mangled form) — across embedded NUL / 0xFF / non-UTF-8,
+an empty body, query + multi_query coexistence, and an S3 (rest-xml) object-key
+path. `s3_put_object` is left on the str channel for now (out of scope; may adopt
+the bytes channel later).
+
+**No language/stdlib gap.** `crypto.sha256` already accepts `bytes`; `bytes`
+indexing/slicing, `bytes(list[int64])`, and `str(bytes_slice, "utf-8")` are all
+exercised elsewhere (cbor, glacier). Nothing new is needed from the toolchain.
+
+**Follow-up (aws-codegen#27).** AFTER this lands: refresh the pinned
+`vendor/aws_core/` copy, change the `PayloadBody::Blob` emit arms in `src/emit.rs`
+(rest-json + rest-xml) to emit the `bytes` member through the new
+`*_raw_payload_bytes` / `*_sign_bytes` path with NO `str(...)` wrap, regenerate
+the 22 affected clients, and update `tests/rest_byte_diff.rs`. That is a separate
+repo and a separate PR (the runtime owner lands the channel first — golden rule).
