@@ -6,4 +6,4 @@ version = 1
 name = "aws_core"
 version = "0.1.0"
 source = "path+aws-core"
-checksum = "zap1:622ddf23f888de318857250ba4d9e51fa7e297b401d2513555fc776a6f03b043"
+checksum = "zap1:fa35bd9231e42beb348b6a91cae122c77a9b9b8da3f47a3c38e471e7ddc3296c"

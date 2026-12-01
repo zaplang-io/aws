@@ -96,15 +96,7 @@ def report_json(
         ds,
     )
     print("signature=" + sig)
-    auto wire = restjson.rest_json_sign_bytes(
-        creds,
-        b,
-        service,
-        region,
-        host,
-        amz,
-        ds,
-    )
+    auto wire = restjson.rest_json_sign_bytes(creds, b, service, region, host, amz, ds)
     auto total = len(wire)
     auto blen = len(raw)
     auto hlen = total - blen

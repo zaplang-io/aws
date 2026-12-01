@@ -135,7 +135,14 @@ def rest_json_sign_bytes(
     str date_stamp,
 ) -> bytes:
     auto req = binding.binding_request(b, service, region, host, amz_date)
-    return binding.binding_sign_bytes_mq(creds, req, b.raw_body, b.multi_query, amz_date, date_stamp)
+    return binding.binding_sign_bytes_mq(
+        creds,
+        req,
+        b.raw_body,
+        b.multi_query,
+        amz_date,
+        date_stamp,
+    )
 
 # Build + sign a rest-json binary raw-body request using the current UTC time.
 def rest_json_request_bytes(
@@ -146,7 +153,15 @@ def rest_json_request_bytes(
     str host,
 ) -> bytes:
     auto t = core.signing_time_now()
-    return rest_json_sign_bytes(creds, b, service, region, host, t.amz_date, t.date_stamp)
+    return rest_json_sign_bytes(
+        creds,
+        b,
+        service,
+        region,
+        host,
+        t.amz_date,
+        t.date_stamp,
+    )
 
 # ---------------------------------------------------------------------------
 # Response: body + error dispatch

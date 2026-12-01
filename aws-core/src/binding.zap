@@ -165,11 +165,7 @@ def with_payload(
 # (the rest-json / rest-xml codecs expose `*_sign_bytes` wrappers), which return
 # the wire request as `bytes` so the binary body is emitted verbatim rather than
 # forced through a `str`.
-def with_payload_bytes(
-    HttpBinding b,
-    bytes raw,
-    str content_type,
-) -> HttpBinding:
+def with_payload_bytes(HttpBinding b, bytes raw, str content_type) -> HttpBinding:
     return HttpBinding(
         method=b.method,
         path_template=b.path_template,
