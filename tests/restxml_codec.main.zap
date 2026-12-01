@@ -64,6 +64,7 @@ def main():
         labels=labels,
         greedy_labels={},
         query={},
+        multi_query={},
         headers={},
         prefix_header_prefix="",
         prefix_headers={},

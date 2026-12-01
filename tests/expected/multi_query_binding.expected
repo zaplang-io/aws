@@ -1,0 +1,22 @@
+### canonical query (direct) ###
+A1 empty -> 
+A2 single-only -> mode=fast&q=a%20b
+A3 one-member -> id=1&id=2&id=3
+A4 several-members -> tag=a&tag=z&x=1
+A5 mixed -> id=a&id=b&m=fast
+A6 same-key-both -> k=a&k=b&k=s
+A7 empty-list -> id=1
+A8 encoded-values -> filter=%CF%80&filter=a%20b&filter=c%2Fd&filter=x%26y
+A9 encoded-key -> a%20key=v
+A10 prefix-tie -> a=1&ab=2
+A11 prefix-digit -> a=x&a0=y
+A12 value-prefix -> p=v&p=v0&p=v1
+### rest-json GET with multi_query (signed) ###
+GET /items?id=a&id=b&mode=fast&tag=x%20y&tag=z HTTP/1.1
+host: example.execute-api.us-east-1.amazonaws.com
+x-amz-content-sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+x-amz-date: 20150830T123600Z
+content-length: 0
+authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=42cf42cdb92135a779f9cb0cad788a2837624fe54bcbf654d24853dc1c5cf51b
+Connection: close
+

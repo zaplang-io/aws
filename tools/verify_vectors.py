@@ -85,6 +85,25 @@ def canonical_query(params):
     return "&".join(f"{k}={v}" for k, v in pairs)
 
 
+# CanonicalQueryString over a single-valued `query` dict PLUS a list-valued
+# `multi_query` dict (an AWS `list`-typed httpQuery member repeats its key once
+# per element) — mirrors aws.binding.binding_canonical_query. Every key/value is
+# percent-encoded and all pairs (single + each repeated element, a key may
+# appear in both maps) are sorted together by encoded key then encoded value. A
+# key mapped to an empty list contributes nothing. Python's tuple sort is
+# lexicographic by Unicode code point, which over the ASCII percent-encoded
+# tokens equals the Zap runtime's byte `memcmp` + shorter-is-less ordering.
+def canonical_query_multi(query, multi_query):
+    pairs = [(uri_encode(k, False), uri_encode(str(v), False))
+             for k, v in query.items()]
+    for k, vals in multi_query.items():
+        ek = uri_encode(k, False)
+        for v in vals:
+            pairs.append((ek, uri_encode(str(v), False)))
+    pairs.sort()
+    return "&".join(f"{k}={v}" for k, v in pairs)
+
+
 def sign_request(service, method, host, path, query, body, payload_sha,
                  headers):
     """Build the full HTTP/1.1 request text exactly as aws.core.sign_request.
@@ -1461,6 +1480,39 @@ def glacier():
     return "\n".join(out) + "\n"
 
 
+# --- list-valued httpQuery members (aws.binding multi_query) ----------------
+
+def multi_query_binding():
+    """Reproduce tests/multi_query_binding.expected: the direct
+    `binding_canonical_query` cases (PART A) and a signed GET carrying
+    multi_query (PART B). Proves the EXPECTED fixture is the correct combined
+    canonical query + SigV4 output, independently of the Zap toolchain."""
+    a = []
+    a.append("### canonical query (direct) ###")
+    a.append("A1 empty -> " + canonical_query_multi({}, {}))
+    a.append("A2 single-only -> " + canonical_query_multi({"mode": "fast", "q": "a b"}, {}))
+    a.append("A3 one-member -> " + canonical_query_multi({}, {"id": ["3", "1", "2"]}))
+    a.append("A4 several-members -> " + canonical_query_multi({}, {"tag": ["z", "a"], "x": ["1"]}))
+    a.append("A5 mixed -> " + canonical_query_multi({"m": "fast"}, {"id": ["b", "a"]}))
+    a.append("A6 same-key-both -> " + canonical_query_multi({"k": "s"}, {"k": ["b", "a"]}))
+    a.append("A7 empty-list -> " + canonical_query_multi({}, {"empty": [], "id": ["1"]}))
+    a.append("A8 encoded-values -> " + canonical_query_multi({}, {"filter": ["a b", "c/d", "x&y", "π"]}))
+    a.append("A9 encoded-key -> " + canonical_query_multi({}, {"a key": ["v"]}))
+    a.append("A10 prefix-tie -> " + canonical_query_multi({"a": "1"}, {"ab": ["2"]}))
+    a.append("A11 prefix-digit -> " + canonical_query_multi({}, {"a": ["x"], "a0": ["y"]}))
+    a.append("A12 value-prefix -> " + canonical_query_multi({}, {"p": ["v1", "v", "v0"]}))
+    part_a = "\n".join(a) + "\n"
+
+    host = "example.execute-api.us-east-1.amazonaws.com"
+    body = ""
+    bh = sha(body)
+    cq = canonical_query_multi({"mode": "fast"}, {"id": ["b", "a"], "tag": ["x y", "z"]})
+    headers = {"host": host, "x-amz-date": AMZ, "x-amz-content-sha256": bh}
+    signed = sign_request("execute-api", "GET", host, "/items", cq, body, bh, headers)
+    part_b = "### rest-json GET with multi_query (signed) ###\n" + signed
+    return part_a + part_b
+
+
 def check(name, computed):
     path = os.path.join(EXP, name + ".expected")
     with open(path, "r", newline="") as fh:
@@ -1487,6 +1539,7 @@ def main():
     ok &= check("cloudfront_signing", cloudfront_signing())
     ok &= check("sqs_messaging", sqs())
     ok &= check("glacier_treehash", glacier())
+    ok &= check("multi_query_binding", multi_query_binding())
     if not ok:
         return 1
     print("vectors verified against independent oracle")
