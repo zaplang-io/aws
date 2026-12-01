@@ -1513,6 +1513,108 @@ def multi_query_binding():
     return part_a + part_b
 
 
+def raw_bytes_body():
+    """Reproduce tests/raw_bytes_body.expected: the aws#30 parallel bytes
+    raw-body channel. Independently recompute the payload hash (over the RAW
+    BYTES), content-length, SigV4 signature, and the full wire request (ASCII
+    head + the raw body appended verbatim) for each binary body, so a drift in
+    either the fixture or the aws.binding bytes signer is caught without the Zap
+    toolchain. Mirrors aws.binding.binding_request + binding_sign_bytes_mq."""
+    host = "example.execute-api.us-east-1.amazonaws.com"
+
+    def expand_path(template, labels, greedy):
+        out, i, n = "", 0, len(template)
+        while i < n:
+            ch = template[i]
+            if ch == "{":
+                close = template[i:n].find("}")
+                if close < 0:
+                    out += template[i:n]
+                    i = n
+                else:
+                    token = template[i + 1:i + close]
+                    if token.endswith("+"):
+                        out += uri_encode(greedy.get(token[:-1], ""), True)
+                    else:
+                        out += uri_encode(labels.get(token, ""), False)
+                    i = i + close + 1
+            else:
+                out += ch
+                i += 1
+        return out
+
+    def sign_bytes(service, svc_host, method, template, labels, greedy, query,
+                   multi_query, raw):
+        path = expand_path(template, labels, greedy)
+        payload_sha = hashlib.sha256(raw).hexdigest()
+        headers = {
+            "content-type": "application/octet-stream",
+            "host": svc_host,
+            "x-amz-content-sha256": payload_sha,
+            "x-amz-date": AMZ,
+        }
+        # canonical URI for an already wire-encoded path (binding contract):
+        # verbatim for S3, one more quote_path pass otherwise.
+        cu = path if service == "s3" else uri_encode(path, True)
+        cq = canonical_query_multi(query, multi_query)
+        ch = canonical_headers(headers)
+        sh = signed_headers(headers)
+        creq = f"{method}\n{cu}\n{cq}\n{ch}\n{sh}\n{payload_sha}"
+        scope = f"{DS}/{REGION}/{service}/aws4_request"
+        sts = f"AWS4-HMAC-SHA256\n{AMZ}\n{scope}\n{sha(creq)}"
+        sig = hmac.new(signing_key(SECRET, DS, REGION, service),
+                       sts.encode(), hashlib.sha256).hexdigest()
+        auth = (f"AWS4-HMAC-SHA256 Credential={ACCESS}/{scope}, "
+                f"SignedHeaders={sh}, Signature={sig}")
+        wire_h = "".join(f"{n}: {headers[n]}\r\n" for n in sorted(headers))
+        wire_h += f"content-length: {len(raw)}\r\n"
+        wire_h += f"authorization: {auth}\r\n"
+        target = path if not cq else f"{path}?{cq}"
+        head = (f"{method} {target} HTTP/1.1\r\n{wire_h}"
+                f"Connection: close\r\n\r\n")
+        wire = head.encode("utf-8") + raw
+        return payload_sha, sig, head, wire
+
+    out = []
+
+    def report(name, service, svc_host, method, template, labels, greedy,
+               query, multi_query, raw, with_sig=True):
+        payload_sha, sig, head, wire = sign_bytes(
+            service, svc_host, method, template, labels, greedy, query,
+            multi_query, raw)
+        body = wire[len(wire) - len(raw):]
+        out.append(f"### {name} ###")
+        out.append(f"payload-sha256={payload_sha}")
+        out.append(f"content-length={len(raw)}")
+        if with_sig:
+            out.append(f"signature={sig}")
+        out.append(head)
+        out.append(f"body-hex={body.hex()}")
+        out.append(f"input-hex={raw.hex()}")
+        out.append("body-verbatim=yes" if body.hex() == raw.hex()
+                   else "body-verbatim=no")
+
+    report("rest-json binary raw payload (NUL/0xFF/non-UTF-8)",
+           "execute-api", host, "PUT", "/raw/{Id}", {"Id": "blob1"}, {}, {}, {},
+           bytes([0, 255, 254, 128, 127, 192, 65, 0, 66, 255, 16, 1]))
+    report("rest-json empty raw payload",
+           "execute-api", host, "PUT", "/raw/{Id}", {"Id": "empty"}, {}, {}, {},
+           bytes([]))
+    report("rest-json binary raw payload + query",
+           "execute-api", host, "POST", "/raw/{Id}", {"Id": "blob3"}, {},
+           {"mode": "fast", "q": "a b"}, {}, bytes([222, 173, 190, 239, 0]))
+    report("rest-json binary raw payload + multi_query",
+           "execute-api", host, "POST", "/items/{Id}", {"Id": "blob4"}, {},
+           {"mode": "fast"}, {"id": ["b", "a"], "tag": ["x y", "z"]},
+           bytes([1, 2, 255, 0, 128]))
+    report("rest-xml S3 PutObject binary body",
+           "s3", "examplebucket.s3.amazonaws.com", "PUT", "/{Bucket}/{Key+}",
+           {"Bucket": "examplebucket"}, {"Key": "photos/w b.png"}, {}, {},
+           bytes([137, 80, 78, 71, 13, 10, 26, 10, 0, 255]), with_sig=False)
+
+    return "\n".join(out) + "\n"
+
+
 def check(name, computed):
     path = os.path.join(EXP, name + ".expected")
     with open(path, "r", newline="") as fh:
@@ -1540,6 +1642,7 @@ def main():
     ok &= check("sqs_messaging", sqs())
     ok &= check("glacier_treehash", glacier())
     ok &= check("multi_query_binding", multi_query_binding())
+    ok &= check("raw_bytes_body", raw_bytes_body())
     if not ok:
         return 1
     print("vectors verified against independent oracle")

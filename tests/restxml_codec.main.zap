@@ -71,6 +71,8 @@ def main():
         payload_kind=binding.PayloadKind.Empty,
         body="",
         content_type="",
+        is_raw_bytes=False,
+        raw_body=bytes(),
     )
     auto plan_doc = restxml.rest_xml_document(plan, body)
     print(
